@@ -1,0 +1,11 @@
+const assert = require("assert"), fs = require("fs"), vm = require("vm"), path = require("path");
+const { JSDOM } = require("jsdom");
+const ctx = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/helpers.js"), "utf8"), ctx);
+const doc = new JSDOM('<div id="r"><p>a</p><button id="b"></button><div class="section-title"></div><p>c</p></div>').window.document;
+const root = doc.getElementById("r");
+ctx.splitDetail(root);
+assert.strictEqual(root.querySelector(".detail-side").children.length, 2);
+assert.strictEqual(root.querySelector(".detail-main").children.length, 2);
+assert(root.querySelector("#b"));
+console.log("detail layout tests passed");

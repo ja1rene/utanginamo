@@ -78,7 +78,7 @@ const Backup = (() => {
     for (const s of STORES) {
       const seen = new Set(); ids[s] = seen;
       (data[s] || []).forEach((r, i) => {
-        if (!r || typeof r !== "object" || typeof r.id !== "string" || !r.id) errors.push(`${s}[${i}] has no valid id.`);
+        if (!r || typeof r !== "object" || typeof r.id !== "string" || !r.id || /["'<>&`\s]/.test(r.id)) errors.push(`${s}[${i}] has no valid id.`);
         else if (seen.has(r.id)) errors.push(`${s}: duplicate id ${r.id}.`); else seen.add(r.id);
       });
     }
@@ -180,6 +180,25 @@ const Backup = (() => {
     });
   }
 
+  /** Check that a backup file opens and is consistent. Never reads or writes the database. */
+  async function verifyFlow(file) {
+    let wrapper;
+    try {
+      const text = await file.text(), r = await open(text);
+      wrapper = r.needsPassword ? await askPassword(text, r.envelope) : r.wrapper;
+    } catch (e) { Toast.show(e.message || "Couldn't read that file", { type: "error", duration: 5000 }); return false; }
+    if (!wrapper) return false;
+    const v = validate(wrapper.data), ok = !v.errors.length;
+    const counts = ["borrowers", "loans", "payments", "attachments"].map(s => `<li>${s}: <b>${(wrapper.data[s] || []).length}</b></li>`).join("");
+    const notes = [...v.errors, ...(v.warnings || [])];
+    if (wrapper.format === "legacy" || !wrapper.checksum) notes.push("Older file without a checksum, so later edits to it can't be detected.");
+    Sheet.open({ title: ok ? "Backup can be read" : "Backup has problems",
+      bodyHtml: `<p>${ok ? "The file opened and its records passed the restore checks." : "Restore would reject this file."} Nothing on this device was changed.</p>
+        <p>Exported: ${Utils.escapeHtml(wrapper.exportedAt ? Utils.fmtDateTime(wrapper.exportedAt) : "unknown")}</p><ul>${counts}</ul>
+        ${notes.map(n => `<p>⚠ ${Utils.escapeHtml(n)}</p>`).join("")}` });
+    return ok;
+  }
+
   async function restoreFlow(file) {
     let text; try { text = await file.text(); } catch (e) { Toast.show("Couldn't read that file", { type: "error" }); return; }
     let wrapper;
@@ -210,22 +229,26 @@ const Backup = (() => {
         ${v.warnings.length ? `<div class="card" style="background:var(--orange-soft);font-size:12.5px;line-height:1.6;margin-bottom:12px;">${v.warnings.map(w => `⚠ ${Utils.escapeHtml(w)}`).join("<br>")}</div>` : ""}
         <div class="field"><label>How to restore</label>
           <div class="seg" id="modeSeg"><button type="button" data-m="merge" class="active">Add missing</button><button type="button" data-m="replace">Replace all</button></div>
-          <div class="hint" id="modeHint" style="line-height:1.5;">Adds only records that aren't already here. Nothing you have now is changed or deleted.</div></div>`,
+          <div class="hint" id="modeHint" style="line-height:1.5;">Adds only records that aren't already here. Nothing you have now is changed or deleted.</div></div>
+        ${hasCrypto() ? `<div class="field hidden" id="rpPwField"><label for="rpPw">Password for the safety copy</label><input id="rpPw" type="password" autocomplete="new-password"><div class="hint">At least 8 characters. Keep it: the safety copy can't be opened without it.</div><div id="rpErr" role="alert" style="color:var(--red);font-size:13px;"></div></div>` : ""}`,
       footHtml: `<button class="btn btn-ghost btn-block" id="rpNo">Cancel</button><button class="btn btn-primary btn-block" id="rpGo">Restore</button>`,
       onMount: (sheet) => {
         let mode = "merge"; const hint = sheet.querySelector("#modeHint"), go = sheet.querySelector("#rpGo");
         sheet.querySelectorAll("#modeSeg button").forEach(b => b.onclick = () => {
           sheet.querySelectorAll("#modeSeg button").forEach(x => x.classList.remove("active")); b.classList.add("active"); mode = b.dataset.m;
+          sheet.querySelector("#rpPwField")?.classList.toggle("hidden", mode !== "replace");
           hint.textContent = mode === "merge" ? "Adds only records that aren't already here. Nothing you have now is changed or deleted." : "Erases everything on this device and replaces it with the backup. A safety copy of your current data is downloaded first.";
           go.className = "btn btn-block " + (mode === "replace" ? "btn-danger" : "btn-primary"); go.textContent = mode === "replace" ? "Replace everything" : "Restore";
         });
         sheet.querySelector("#rpNo").onclick = () => Sheet.close();
         go.onclick = async () => {
           if (mode === "replace") {
+            const pwEl = sheet.querySelector("#rpPw"), pw = pwEl ? pwEl.value : "";
+            if (pwEl && pw.length < 8) { sheet.querySelector("#rpErr").textContent = "Use at least 8 characters."; return; }
             if (!(await Security.promptPin("Confirm with PIN", "Enter your PIN to replace all data."))) return;
             const ok = await confirmAction({ title: "Replace all data?", message: `This erases the ${cur.borrowers} borrowers, ${cur.loans} loans and ${cur.payments} payments on this device and replaces them with the backup. A safety copy of your current data will download first.`, confirmLabel: "Replace everything", danger: true });
             if (!ok) return;
-            try { save((await create()).obj, fname(false, "before-restore")); } catch (e) { Toast.show("Couldn't create the safety copy — restore cancelled.", { type: "error" }); return; }
+            try { const copy = await create(pw || undefined); save(copy.obj, fname(copy.encrypted, "before-restore")); } catch (e) { Toast.show("Couldn't create the safety copy — restore cancelled.", { type: "error" }); return; }
           }
           try {
             const r = await DB.importAll(d, { mode, skipExisting: mode === "merge" });
@@ -244,7 +267,7 @@ const Backup = (() => {
         : `<div class="card" style="background:var(--green-soft);font-size:13.5px;">✓ No problems found.</div>`}` });
   }
 
-  const api = { create, open, parseText, validate, integrity, exportFlow, restoreFlow, integrityFlow, save, STORES };
+  const api = { create, open, parseText, validate, integrity, exportFlow, verifyFlow, restoreFlow, integrityFlow, save, STORES };
   return api;
 })();
 window.Backup = Backup;

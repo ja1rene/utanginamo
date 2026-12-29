@@ -82,6 +82,8 @@ window.Pages.settings = async function(root){
         ${lastBackup&&days<=7?`<span class="tag active">Up to date</span>`:`<span class="tag due">Back up soon</span>`}</div>
       <button class="btn btn-primary btn-block" id="exportJson">${Icons.download}&nbsp;Export Backup</button>
       <button class="btn btn-ghost btn-block" id="importBtn">${Icons.upload}&nbsp;Restore from Backup</button>
+      <button class="btn btn-ghost btn-block" id="verifyBtn">Check a Backup File</button>
+      <input type="file" id="verifyFile" accept=".json,application/json" class="hidden">
       <input type="file" id="importFile" accept=".json,application/json" class="hidden">
       <button class="btn btn-ghost btn-block" id="checkData">Check data for problems</button>
       <p class="faint" style="font-size:12px;line-height:1.6;margin:0;">Backups include photos and personal details. Add a password when exporting to encrypt the file. Restoring shows a preview first.</p>
@@ -204,6 +206,9 @@ window.Pages.settings = async function(root){
   const importFile=$("#importFile");
   $("#importBtn").onclick=()=>importFile.click();
   importFile.onchange=async()=>{ const f=importFile.files[0]; importFile.value=""; if (f) await Backup.restoreFlow(f); };
+  const verifyFile=$("#verifyFile");
+  $("#verifyBtn").onclick=()=>verifyFile.click();
+  verifyFile.onchange=async()=>{ const f=verifyFile.files[0]; verifyFile.value=""; if (f) await Backup.verifyFlow(f); };
   $("#checkData").onclick=()=>Backup.integrityFlow();
   $("#exportLoansCSV").onclick=async()=>{ downloadFile(await DB.exportLoansCSV(),"text/csv",`utanginamo-loans-${Utils.toInputDate(Date.now())}.csv`); Toast.show("Loans CSV exported",{type:"success"}); };
   $("#exportPayCSV").onclick=async()=>{ downloadFile(await DB.exportPaymentsCSV(),"text/csv",`utanginamo-payments-${Utils.toInputDate(Date.now())}.csv`); Toast.show("Payments CSV exported",{type:"success"}); };
@@ -263,8 +268,10 @@ async function schedulePushReminders(){
 
 // ---------- Theme ----------
 function applyTheme(t){
-  if (t==="system") document.documentElement.setAttribute("data-theme",window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
-  else document.documentElement.setAttribute("data-theme",t);
+  const mode = t==="system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light") : t;
+  document.documentElement.setAttribute("data-theme",mode);
+  try { localStorage.setItem("utang:theme",t); } catch (e) {}
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute("content",mode==="dark"?"#111714":"#F6F3EC"));
 }
 
 window.schedulePushReminders=schedulePushReminders;

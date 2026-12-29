@@ -7,7 +7,7 @@ const w = dom.window; w.indexedDB = global.indexedDB; w.IDBKeyRange = global.IDB
 w.Icons = new Proxy({}, { get: () => "<i></i>" });
 w.Router = { go() {}, refresh() {}, stack: [], render() {} };
 const load = f => w.eval(fs.readFileSync(path.join(__dirname, "../js", f), "utf8"));
-w.Pages = {}; load("finance.js"); load("utils.js"); load("db.js");
+w.Pages = {}; load("finance.js"); load("utils.js"); load("db.js"); load("helpers.js");
 w.eval(`
  window.skeletonKpis=()=>"";window.skeletonRows=()=>"";window.emptyState=(i,t)=>'<div class="empty">'+t+'</div>';
  window.statusTag=s=>'<span class="tag '+s+'">'+s+'</span>';

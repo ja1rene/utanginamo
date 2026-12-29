@@ -72,7 +72,7 @@ async function openPaymentForm(loan, borrower, onDone, opts = {}) {
         if (v.ok) {
           const a = v.allocation, row = (l, n) => n > 0 ? `<div class="ln"><span>${l}</span><i></i><b>${money(n)}</b></div>` : "";
           box.style.display = ""; box.innerHTML = `<div class="tape" style="padding:14px 16px;"><div class="k">This payment covers</div>${row("Penalty", a.penalty)}${row("Interest", a.interest)}${row("Principal", a.principal)}
-            <div class="d" style="margin:8px 0;"></div><div class="ln"><b>Remaining after</b><i></i><b>${money(v.remainingAfter)}</b></div></div><div class="tape-edge"></div>`;
+            <div class="d" style="margin:8px 0;"></div><div class="ln"><b>Remaining after</b><i></i><b>${money(v.remainingAfter)}</b></div>${v.remainingAfter === 0 ? `<div class="k" role="status">This payment pays off the loan.</div>` : ""}</div><div class="tape-edge"></div>`;
         } else box.style.display = "none";
         return v;
       }

@@ -64,3 +64,15 @@ window.Pages.dashboard = async function(root) {
   $("#qaBorrower").onclick = () => openBorrowerForm();
   if ($("#seeLoans")) $("#seeLoans").onclick = () => { Router.stack=[{view:"loans",params:{filter:"overdue"}}]; Router.render(); };
 };
+
+// Six-month collections chart, added after the dashboard renders. Every bar also shows its figure as text.
+(() => {
+  const render = window.Pages.dashboard;
+  window.Pages.dashboard = async function (root, ...args) {
+    await render(root, ...args);
+    const months = monthlyCollections(await DB.allPayments(), Date.now()), max = Math.max(...months.map(m => m.cents));
+    if (!max) return;
+    root.insertAdjacentHTML("beforeend", `<div class="section-title"><h2>Money collected, last 6 months</h2></div><ul class="card trend">${months.map(m =>
+      `<li><span>${m.at.toLocaleDateString(undefined, { month: "short" })}</span><i aria-hidden="true"><b style="width:${Math.round(m.cents / max * 100)}%"></b></i><span>${Utils.money(m.cents / 100)}</span></li>`).join("")}</ul>`);
+  };
+})();

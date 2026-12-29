@@ -14,6 +14,27 @@ function skeletonRows(n) {
       <div class="meta" style="flex:1;"><div class="skel" style="height:12px;width:55%;margin-bottom:7px;"></div><div class="skel" style="height:10px;width:38%;"></div></div>
     </div>`).join("");
 }
+// Wide screens: everything before the first section heading becomes a summary column. Phones keep the same order.
+function splitDetail(root) {
+  const nodes = [...root.children], cut = nodes.findIndex(n => n.classList.contains("section-title"));
+  if (cut < 1) return;
+  const doc = root.ownerDocument, wrap = doc.createElement("div"), side = doc.createElement("div"), main = doc.createElement("div");
+  wrap.className = "detail"; side.className = "detail-side"; main.className = "detail-main";
+  side.append(...nodes.slice(0, cut)); main.append(...nodes.slice(cut)); wrap.append(side, main); root.append(wrap);
+}
+window.splitDetail = splitDetail;
+// Non-voided payments summed per calendar month, in centavos, oldest first.
+function monthlyCollections(payments, now, months = 6) {
+  const d = new Date(now), out = [];
+  for (let i = months - 1; i >= 0; i--) out.push({ at: new Date(d.getFullYear(), d.getMonth() - i, 1), cents: 0 });
+  for (const p of payments) {
+    if (p.voidedAt) continue;
+    const t = new Date(p.date), m = out.find(x => x.at.getFullYear() === t.getFullYear() && x.at.getMonth() === t.getMonth());
+    if (m) m.cents += Math.round(p.amount * 100);
+  }
+  return out;
+}
+window.monthlyCollections = monthlyCollections;
 function emptyState(icon, title, desc, actionHtml="") {
   return `<div class="empty"><div class="glyph" aria-hidden="true">${Icons[icon]||""}</div>
     <div class="title">${Utils.escapeHtml(title)}</div>
@@ -22,10 +43,13 @@ function emptyState(icon, title, desc, actionHtml="") {
 function statusTag(status) {
   const map = { active:["active","Active"], overdue:["overdue","Overdue"], paid:["paid","Paid"], archived:["archived","Archived"], cancelled:["cancelled","Cancelled"] };
   const [cls, label] = map[status]||["paid", status];
-  return `<span class="tag ${cls}">${label}</span>`;
+  return `<span class="tag ${cls}">${Utils.escapeHtml(label)}</span>`;
 }
+// Only inline raster images are allowed: a tampered backup must not be able to inject markup.
+function safePhoto(p) { return typeof p === "string" && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(p) ? p : ""; }
 function avatarHtml(b) {
-  return b && b.photo ? `<img src="${b.photo}" alt="">` : Utils.initials(b?b.name:"?");
+  const photo = safePhoto(b && b.photo);
+  return photo ? `<img src="${photo}" alt="">` : Utils.escapeHtml(Utils.initials(b?b.name:"?"));
 }
 
 // Loan row: borrower, original amount, due date, remaining balance, status, payment progress
@@ -71,4 +95,4 @@ function borrowerRowHtml(b, loans, payments) {
 }
 
 window.skeletonKpis=skeletonKpis; window.skeletonRows=skeletonRows; window.emptyState=emptyState;
-window.statusTag=statusTag; window.avatarHtml=avatarHtml; window.loanRowHtml=loanRowHtml; window.borrowerRowHtml=borrowerRowHtml;
+window.statusTag=statusTag; window.avatarHtml=avatarHtml; window.safePhoto=safePhoto; window.loanRowHtml=loanRowHtml; window.borrowerRowHtml=borrowerRowHtml;

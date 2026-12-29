@@ -55,7 +55,8 @@ function renderTopbar(view,isTop){
   if (isTop){
     const meta=TABS.find(t=>t.key===view);
     bar.innerHTML=`<h1 class="h-display">${meta.title}</h1>
-      <div class="actions">${btn("topSearch","search","Search")}${btn("topCal","calendar","Calendar")}${btn("topBell","bell","Reminders",`<span id="bellBadge" class="badge hidden"></span>`)}</div>`;
+      <div class="actions"><button class="icon-btn" id="topTheme" aria-label="Switch light or dark theme"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>${btn("topSearch","search","Search")}${btn("topCal","calendar","Calendar")}${btn("topBell","bell","Reminders",`<span id="bellBadge" class="badge hidden"></span>`)}</div>`;
+    bar.querySelector("#topTheme").onclick=async()=>{ const next=document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark"; await DB.setSetting("theme",next); applyTheme(next); if(view==="settings") Router.refresh(); };
     bar.querySelector("#topCal").onclick=()=>Router.go("calendar");
   } else {
     bar.innerHTML=`${btn("topBack","back","Go back")}<h1 class="h-display" style="font-size:17px;">${SUB_TITLES[view]||""}</h1>

@@ -1,14 +1,14 @@
 /* ============================================================
-   sw.js — Utanginamo PWA v9 (offline-first, cache-first shell)
+   sw.js — Utanginamo PWA v15 (offline-first, cache-first shell)
    CORE files must all cache or the install aborts (the old working version
    stays in charge). OPTIONAL files (icons, fonts) are best-effort, so a
    missing/renamed icon never blocks installing or offline use.
    User data (IndexedDB) is never touched by the service worker.
    ============================================================ */
-const CACHE = "utanginamo-v9";
+const CACHE = "utanginamo-v15";
 const CORE = [
   "./", "./index.html", "./manifest.json", "./css/styles.css",
-  "./js/icons.js", "./js/finance.js", "./js/utils.js", "./js/db.js", "./js/helpers.js", "./js/security.js", "./js/backup.js", "./js/install.js", "./js/ics.js",
+  "./js/theme-boot.js", "./js/icons.js", "./js/finance.js", "./js/utils.js", "./js/db.js", "./js/helpers.js", "./js/security.js", "./js/backup.js", "./js/install.js", "./js/ics.js",
   "./js/dashboard.js", "./js/borrowers.js", "./js/loans.js", "./js/payments.js", "./js/calendar.js", "./js/reports.js", "./js/settings.js", "./js/app.js", "./js/updates.js",
 ];
 const OPTIONAL = [

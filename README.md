@@ -1,4 +1,4 @@
-# Utanginamo — Lending Ledger (v3.3.0)
+# Utanginamo — Lending Ledger (v3.9.0)
 
 Offline-first personal lending ledger. Plain HTML/CSS/JS + IndexedDB. No framework, no build step, no dependencies.
 Design: **Ledger + Tape** — warm paper, ink, serif figures and hairline rules for the app; monospace paper-roll "tape" panels for receipts,

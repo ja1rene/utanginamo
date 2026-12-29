@@ -1,0 +1,12 @@
+const assert = require("assert"), fs = require("fs"), vm = require("vm"), path = require("path");
+const ctx = { window: { Pages: {} } };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/loans.js"), "utf8"), ctx);
+const row = (id, status, remaining, dueDate, dateBorrowed) => ({ loan: { id, dueDate, dateBorrowed }, c: { status, remaining } });
+const rows = [row("b", "active", 900, 1, 1), row("a", "overdue", 100, 5, 2), row("c", "paid", 0, 0, 3)];
+const order = m => ctx.sortLoanRows(rows, m, l => l.id).map(x => x.loan.id).join("");
+assert.strictEqual(order("urgent"), "abc");
+assert.strictEqual(order("balance"), "bac");
+assert.strictEqual(order("name"), "abc");
+assert.strictEqual(order("newest"), "cab");
+assert.strictEqual(rows[0].loan.id, "b");
+console.log("loan sort tests passed");

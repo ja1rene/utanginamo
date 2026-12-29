@@ -3,13 +3,25 @@
    Every figure comes from Finance via Utils.computeLoan.
    ============================================================ */
 
+// Display order only; never changes any record or figure.
+function sortLoanRows(rows, mode, nameOf) {
+  const rank = x => x.c.status==="overdue"?0:(x.c.status==="active"?1:2);
+  const by = {
+    urgent: (a,b) => rank(a)-rank(b) || a.loan.dueDate-b.loan.dueDate,
+    balance: (a,b) => b.c.remaining-a.c.remaining,
+    name: (a,b) => nameOf(a.loan).localeCompare(nameOf(b.loan)),
+    newest: (a,b) => b.loan.dateBorrowed-a.loan.dateBorrowed,
+  };
+  return [...rows].sort(by[mode] || by.urgent);
+}
+
 // ---------- All Loans ----------
 window.Pages.loans = async function(root, params={}) {
   root.innerHTML = `
     <div class="search-bar">${Icons.search}
       <input type="search" id="lSearch" aria-label="Search loans" placeholder="Search borrower, amount, notes, reference…">
     </div>
-    <div class="chip-row" id="lFilters" role="tablist">
+    <div class="chip-row" id="lFilters" role="group" aria-label="Filter loans by status">
       <button class="chip active" data-f="open">Open</button>
       <button class="chip" data-f="overdue">Overdue</button>
       <button class="chip" data-f="due7">Due in 7 days</button>
@@ -17,11 +29,15 @@ window.Pages.loans = async function(root, params={}) {
       <button class="chip" data-f="archived">Archived</button>
       <button class="chip" data-f="all">All</button>
     </div>
+    <div class="list-bar">
+      <div id="lTotal" role="status"></div>
+      <label>Sort <select id="lSort"><option value="urgent">Most urgent</option><option value="balance">Highest balance</option><option value="name">Borrower name</option><option value="newest">Newest loan</option></select></label>
+    </div>
     <div id="lList"></div>`;
 
   let filter = params.filter || "open";
-  root.querySelectorAll("#lFilters .chip").forEach(c => c.classList.toggle("active", c.dataset.f === filter));
-  const listEl = root.querySelector("#lList"), input = root.querySelector("#lSearch");
+  root.querySelectorAll("#lFilters .chip").forEach(c => { c.classList.toggle("active", c.dataset.f === filter); c.setAttribute("aria-pressed", c.dataset.f === filter); });
+  const listEl = root.querySelector("#lList"), input = root.querySelector("#lSearch"), sortEl = root.querySelector("#lSort");
 
   async function render() {
     const [loans, payments, borrowers, allPay] = await Promise.all([DB.listLoans(), DB.allPayments(), DB.listBorrowers({includeArchived:true}), DB.getAll("payments")]);
@@ -43,8 +59,10 @@ window.Pages.loans = async function(root, params={}) {
       const refs = allPay.filter(p=>p.loanId===x.loan.id).map(p=>p.reference).join(" ");
       return [b?.name, b?.nickname, b?.phone, String(x.loan.principal), x.loan.notes, refs].some(f=>(f||"").toLowerCase().includes(q));
     });
-    const rank = x => x.c.status==="overdue"?0:(x.c.status==="active"?1:2);
-    rows.sort((a,b)=> rank(a)-rank(b) || a.loan.dueDate-b.loan.dueDate);
+    rows = sortLoanRows(rows, sortEl.value, l => borrowers.find(b=>b.id===l.borrowerId)?.name || "");
+    // Summed in centavos. Archived and cancelled balances are not counted as outstanding.
+    const cents = rows.filter(x=>open(x)).reduce((n,x)=>n+Finance.toCents(x.c.remaining),0);
+    root.querySelector("#lTotal").textContent = `${rows.length} loan${rows.length===1?"":"s"}, ${Utils.money(cents/100)} outstanding`;
 
     if (!rows.length) {
       const msg = q ? "Try a different search term." : ({open:"No open loans. Tap + to create one.",overdue:"Nothing is overdue. 🎉",due7:"Nothing due in the next 7 days.",paid:"No fully paid loans yet.",archived:"No archived loans.",all:"Tap + to create your first loan."})[filter];
@@ -54,8 +72,9 @@ window.Pages.loans = async function(root, params={}) {
     listEl.querySelectorAll("[data-loan-row]").forEach(el=>el.onclick=()=>Router.go("loanDetail",{id:el.dataset.loanRow}));
   }
   input.addEventListener("input", Utils.debounce(render,200));
+  sortEl.onchange = render;
   root.querySelectorAll("#lFilters .chip").forEach(chip=>{
-    chip.onclick=()=>{ root.querySelectorAll("#lFilters .chip").forEach(c=>c.classList.remove("active")); chip.classList.add("active"); filter=chip.dataset.f; render(); };
+    chip.onclick=()=>{ root.querySelectorAll("#lFilters .chip").forEach(c=>c.classList.remove("active")); chip.classList.add("active"); root.querySelectorAll("#lFilters .chip").forEach(c=>c.setAttribute("aria-pressed", c===chip)); filter=chip.dataset.f; render(); };
   });
   render();
 };
@@ -86,7 +105,7 @@ window.Pages.loanDetail = async function(root, params) {
 
   root.innerHTML = `
     <div class="card" style="display:flex;align-items:center;gap:14px;cursor:pointer;" id="borrowerLink" role="link" tabindex="0">
-      <div class="avatar">${b?.photo?`<img src="${b.photo}" alt="">`:Utils.initials(b?.name||"?")}</div>
+      <div class="avatar">${avatarHtml(b)}</div>
       <div style="flex:1;min-width:0;">
         <div style="font-weight:700;font-size:15.5px;">${Utils.escapeHtml(b?b.name:"Unknown")}</div>
         <div class="muted" style="font-size:12.5px;">Borrowed ${Utils.fmtDate(loan.dateBorrowed)} · Due ${Utils.fmtDate(loan.dueDate)}</div>
@@ -163,6 +182,7 @@ window.Pages.loanDetail = async function(root, params) {
       <button class="btn btn-danger btn-block" id="delLoanBtn">Delete Loan</button>
     </div>`;
 
+  splitDetail(root);
   const q = s => root.querySelector(s);
   if (b) { q("#borrowerLink").onclick = () => Router.go("borrowerProfile",{id:b.id}); }
   if (q("#addPayBtn")) q("#addPayBtn").onclick = () => openPaymentForm(loan,b);

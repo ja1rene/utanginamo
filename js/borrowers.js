@@ -222,6 +222,7 @@ window.Pages.borrowerProfile = async function(root, params){
       <p class="faint" style="font-size:12px;margin:0;">Permanently removes ${loans.length} loan${loans.length===1?"":"s"}, ${payments.length} payment${payments.length===1?"":"s"} and ${attachments.length} document${attachments.length===1?"":"s"}. You'll have a moment to undo.</p>
     </div>`;
 
+  splitDetail(root);
   const $=s=>root.querySelector(s);
   root.querySelectorAll("[data-loan-row]").forEach(el=>el.onclick=()=>Router.go("loanDetail",{id:el.dataset.loanRow}));
   $("#editBorrower").onclick=()=>openBorrowerForm(b);
